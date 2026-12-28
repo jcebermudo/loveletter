@@ -1,0 +1,2 @@
+agent a():
+    b = 1 % 2  # error: `%` isn't part of the language

@@ -1,0 +1,3 @@
+agent a():
+    b = [1, 2  # error: this bracket is never closed
+    c = 1

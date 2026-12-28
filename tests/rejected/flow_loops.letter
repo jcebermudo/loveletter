@@ -1,0 +1,23 @@
+# What one pass of a `for` learns also applies to the next pass.
+agent later_pass(to: Text, sites: List[Text]):
+    allow web.read, email.send
+    body = "Hello"
+    for site in sites:
+        email.send(to, body)  # error: untrusted data reaches `email.send`
+        body = web.read(site)
+
+agent two_passes_later(to: Text, sites: List[Text]):
+    allow web.read, email.send
+    first = "Hello"
+    second = "Hello"
+    for site in sites:
+        email.send(to, first)  # error: untrusted data reaches `email.send`
+        first = second
+        second = web.read(site)
+
+agent return_in_pass(to: Text, sites: List[Text]):
+    allow web.read, email.send
+    for site in sites:
+        email.send(to, site)  # error: untrusted data decides whether `email.send` runs
+        if web.read(site) == "stop":
+            return

@@ -1,0 +1,41 @@
+agent not_allowed(to: Text):
+    allow clock.now
+    email.send(to, "Hello")  # error: `not_allowed` isn't allowed to use `email.send`
+
+agent ask_not_allowed() -> Text:
+    return ask "What's new?":
+        tools: web.search  # error: isn't allowed to use `web.search`
+        max_steps: 3
+
+agent unknown_server():
+    allow bank.pay  # error: no server called `bank`
+
+agent risky_in_ask() -> Text:
+    allow email.send
+    return ask "Email everyone":
+        tools: email.send  # error: a model can't use it inside `ask`
+        max_steps: 3
+
+agent unlabeled_in_ask() -> Text:
+    allow web.delete
+    return ask "Clean up":
+        tools: web.delete  # error: `web.delete` has no label
+        max_steps: 3
+
+agent no_step_limit() -> Text:
+    allow web.search
+    return ask "What's new?":  # error: needs a step limit
+        tools: web.search
+
+agent pointless_step_limit() -> Text:
+    return ask "What's new?":  # error: only makes sense when
+        max_steps: 3
+
+agent unlabeled_is_untrusted(to: Text):
+    allow web.delete, email.send
+    email.send(to, web.delete("a"))  # error: untrusted data reaches `email.send`
+
+agent unlabeled_is_risky(page: Text):
+    allow web.read, web.delete
+    web.delete(page)
+    web.delete(web.read(page))  # error: untrusted data reaches `web.delete`

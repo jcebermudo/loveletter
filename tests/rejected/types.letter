@@ -1,0 +1,63 @@
+record Draft:
+    subject: Text
+
+agent names(ready: Bool):
+    a = missing  # error: `missing` isn't defined
+    b = "Hi {missing}"  # error: `missing` isn't defined
+    if ready:
+        c = 1
+    d = c  # error: `c` isn't defined
+    for item in [1]:
+        e = item
+    f = e  # error: `e` isn't defined
+    g = item  # error: `item` isn't defined
+
+agent values(ready: Bool, count: Number, draft: Draft):
+    count = "three"  # error: `count` is Number, so it can't become Text
+    a = count + "1"  # error: Number and Text don't work together
+    b = [1, "2"]  # error: this list holds Number, but this is Text
+    c = [1] + ["2"]  # error: List[Number] and List[Text] don't work together
+    d = draft.body  # error: Draft has no field called `body`
+    e = count.body  # error: Number has no field called `body`
+    f = draft == draft  # error: Draft and Draft don't work together
+    g = not count  # error: has to be Bool
+    h = -ready  # error: has to be Number
+    if count:  # error: a condition has to be Bool
+        i = 1
+    for letter in "abc":  # error: `for` needs a list
+        j = 1
+    for count in [1]:  # error: `count` is already used
+        k = 1
+    if ready:  # error: `l` is Number on one path and Text on the other
+        l = 1
+    else:
+        l = "1"
+    m = ask count  # error: a prompt has to be Text
+
+agent filled_in_by_loop(names: List[Text]):
+    found = []
+    for name in names:
+        total = add(found)  # error: `numbers` has to be List[Number], but this is List[Text]
+        found = found + [name]
+        other = missing  # error: `missing` isn't defined
+
+agent add(numbers: List[Number]) -> Number:
+    return 1
+
+agent calls():
+    a = values(true)  # error: `values` takes 3 inputs, but this gives 1 # error: doesn't return anything
+    b = add(["1"])  # error: `numbers` has to be List[Number]
+    c = unknown(1)  # error: no agent called `unknown`
+
+agent no_return(ready: Bool) -> Text:  # error: `no_return` can finish without returning
+    if ready:
+        return "yes"
+
+agent empty_return() -> Text:
+    return  # error: `empty_return` has to return a Text
+
+agent wrong_return() -> Text:
+    return 1  # error: what `wrong_return` returns has to be Text
+
+agent extra_return():
+    return 1  # error: `extra_return` doesn't say it returns anything

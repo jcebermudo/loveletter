@@ -1,0 +1,3 @@
+agent a():
+    b = ask "Hi":
+        model: "x"  # error: expected `tools` or `max_steps`

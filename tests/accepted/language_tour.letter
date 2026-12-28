@@ -1,0 +1,38 @@
+# One of everything that isn't about trust.
+record Person:
+    name: Text
+    age: Number
+
+agent describe(person: Person, scores: List[Number]) -> Text:
+    total = 0
+    found = []
+    for score in scores:
+        total = total + score * 2 - 1 / 4
+        if score >= 10 and not score == 12 or false:
+            found = found + [score]
+        elif score < -5:
+            found = found + [0, -1.5]
+        else:
+            total = (total + 1) * 2
+    if person.age != 30:
+        label = "older or younger"
+    else:
+        return "Exactly 30, \"{person.name}\" \{plain braces\}\n"
+    return join(
+        person.name,
+        label,
+    )
+
+agent grade(score: Number) -> Text:
+    if score > 90:
+        return "Great"
+    else:
+        word = "Fine"
+    return word
+
+agent join(first: Text, second: Text) -> Text:
+    return "{first} {second}"
+
+agent start(people: List[Person]):
+    for person in people:
+        describe(person, [1, 2])

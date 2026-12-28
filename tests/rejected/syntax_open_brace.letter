@@ -1,0 +1,2 @@
+agent a(b: Number):
+    c = "{b"  # error: braces in text can only hold a name or a field

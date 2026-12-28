@@ -1,0 +1,7 @@
+# Labels for each tool. A person should review every change to this file.
+server web = "web-server":
+    search: untrusted
+    read: untrusted
+
+server email = "email-server":
+    send: risky

@@ -1,0 +1,27 @@
+record Text:  # error: `Text` is a built-in type
+    a: Number
+
+record Pair:
+    a: Number
+    a: Number  # error: `a` is already used
+    b: Missing  # error: no type called `Missing`
+
+record Pair:  # error: `Pair` is already used
+    a: Number
+
+record Tree:  # error: record `Tree` ends up containing itself
+    children: List[Tree]
+
+agent repeat(a: Number, a: Number):  # error: `a` is already used
+    b = ask "Hi" -> Missing  # error: no type called `Missing`
+
+agent alone():  # error: agent `alone` ends up calling itself
+    alone()
+
+agent first():  # error: agent `first` ends up calling itself
+    if true:
+        second()
+
+agent second():  # error: agent `second` ends up calling itself
+    for i in [1]:
+        first()

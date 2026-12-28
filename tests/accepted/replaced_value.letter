@@ -1,0 +1,6 @@
+# Replacing an untrusted value with a trusted one makes the name trusted again.
+agent remind(to: Text):
+    allow web.read, email.send
+    body = web.read("example.com")
+    body = "Hello"
+    email.send(to, body)

@@ -1,0 +1,16 @@
+# Researches a topic, writes an email about it, and sends it once approved.
+record Draft:
+    subject: Text
+    body: Text
+
+agent outreach(topic: Text, to: Text) -> Text:
+    allow web.search, web.read, email.send
+
+    notes = ask "Find three recent facts about {topic}" -> List[Text]:
+        tools: web.search, web.read
+        max_steps: 10
+
+    draft = ask "Write a short email about {topic} using {notes}" -> Draft
+
+    email.send(to, draft.subject, draft.body) with approval
+    return "Sent to {to}"

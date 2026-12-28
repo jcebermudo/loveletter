@@ -1,0 +1,2 @@
+server web = "run":  # error: expected `agent` or `record`, but found `server`
+    search: safe

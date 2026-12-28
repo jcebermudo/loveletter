@@ -1,0 +1,2 @@
+agent a():
+    1 + 1  # error: this line doesn't do anything

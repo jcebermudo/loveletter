@@ -1,0 +1,3 @@
+agent a():
+agent b():  # error: expected an indented line
+    return

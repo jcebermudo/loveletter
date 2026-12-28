@@ -1,0 +1,2 @@
+agent ask():  # error: `ask` is a keyword
+    return

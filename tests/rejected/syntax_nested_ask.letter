@@ -1,0 +1,2 @@
+agent a():
+    b = [ask "Hi"]  # error: `ask` can't be part of a larger expression

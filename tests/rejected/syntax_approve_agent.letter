@@ -1,0 +1,2 @@
+agent a():
+    b() with approval  # error: only a tool can be approved

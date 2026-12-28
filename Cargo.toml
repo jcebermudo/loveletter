@@ -1,0 +1,17 @@
+[package]
+name = "loveletter-lang"
+version = "0.1.0"
+edition = "2024"
+description = "A small language for building AI agents that people can review"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[lib]
+name = "loveletter"
+
+[[bin]]
+name = "letter"
+path = "src/main.rs"
+
+[lints.rust]
+unsafe_code = "forbid"

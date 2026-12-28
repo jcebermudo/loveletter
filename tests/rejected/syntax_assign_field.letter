@@ -1,0 +1,2 @@
+agent a(b: Draft):
+    b.body = "Hi"  # error: only a plain name can be set

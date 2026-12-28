@@ -1,0 +1,9 @@
+# Trusted data can reach a risky tool without approval.
+agent remind(to: Text, urgent: Bool, names: List[Text]):
+    allow email.send, clock.now
+    time = clock.now()
+    greeting = ask "Write a greeting for {time}"
+    if urgent:
+        email.send(to, greeting)
+    for name in names:
+        email.send(name, "Hello {name}")

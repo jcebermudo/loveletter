@@ -1,0 +1,2 @@
+agent a():
+    for = 1  # error: expected

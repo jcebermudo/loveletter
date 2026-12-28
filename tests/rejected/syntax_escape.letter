@@ -1,0 +1,2 @@
+agent a():
+    b = "C:\temp"  # error: this backslash doesn't start a known escape

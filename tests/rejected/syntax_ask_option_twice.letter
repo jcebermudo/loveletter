@@ -1,0 +1,4 @@
+agent a():
+    b = ask "Hi":  # error: sets the same option twice
+        max_steps: 1
+        max_steps: 2

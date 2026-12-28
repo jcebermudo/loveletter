@@ -1,0 +1,3 @@
+agent a():
+    b = 1
+    allow web.read  # error: `allow` has to be the first line

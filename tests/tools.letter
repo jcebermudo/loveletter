@@ -1,0 +1,10 @@
+# The labels every test program uses.
+server web = "web-server":
+    search: untrusted
+    read: untrusted
+
+server email = "email-server":
+    send: risky
+
+server clock = "clock-server":
+    now: safe

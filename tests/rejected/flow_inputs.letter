@@ -1,0 +1,37 @@
+# Untrusted data can't reach a risky tool, however it gets there.
+record Draft:
+    body: Text
+
+agent direct(to: Text):
+    allow web.read, email.send
+    email.send(to, web.read("example.com"))  # error: untrusted data reaches `email.send`
+
+agent through_names(to: Text):
+    allow web.read, email.send
+    page = web.read("example.com")
+    copy = page
+    email.send(to, "See {copy}")  # error: untrusted data reaches `email.send`
+
+agent through_prompt(to: Text):
+    allow web.read, email.send
+    page = web.read("example.com")
+    draft = ask "Shorten {page}" -> Draft
+    email.send(to, draft.body)  # error: untrusted data reaches `email.send`
+
+agent through_ask_tools(to: Text):
+    allow web.search, email.send
+    answer = ask "What's new?":
+        tools: web.search
+        max_steps: 3
+    email.send(to, answer)  # error: untrusted data reaches `email.send`
+
+agent through_list(to: Text):
+    allow web.read, email.send
+    pages = ["Hello"] + [web.read("example.com")]
+    for page in pages:
+        email.send(to, page)  # error: untrusted data reaches `email.send`
+
+agent through_tool(to: Text):
+    allow web.read, clock.now, email.send
+    time = clock.now(web.read("example.com"))
+    email.send(to, time)  # error: untrusted data reaches `email.send`
