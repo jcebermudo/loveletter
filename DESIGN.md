@@ -38,6 +38,9 @@ Both are checked before a program runs, and again while it runs.
   change what it believes happened, including approvals.
 - **Text typed in when starting a program is trusted**, even if it was pasted
   from somewhere else.
+- **MCP servers are trusted programs.** They run on your computer with your
+  permissions, and the model reads how they describe their tools. Confirming
+  `tools.letter` means trusting the commands in it.
 
 ## Terms
 
@@ -54,11 +57,14 @@ Both are checked before a program runs, and again while it runs.
 outreach/
   outreach.letter     the program. It runs the agent named after the file
   research.md         a long prompt
-  tools.letter        the safety labels
-  runs/               a log of each run, kept out of git
+  tools.letter        the servers it uses, and a safety label for each tool
+  settings.letter     the model it uses
+  runs/               a log of each run and server, kept out of git
 ```
 
-Model settings will go in `settings.letter` once real models work.
+`settings.letter` has a `model`, and can have an `effort`: `low`, `medium`,
+`high`, `xhigh` or `max`. There's no default model, so the file always says what
+runs. Sign-ins and keys stay out of these files.
 
 ## Rules
 
@@ -67,13 +73,26 @@ Model settings will go in `settings.letter` once real models work.
 - A tool with no label counts as both untrusted and risky.
 - Every input has a name, as in `email.send(to: address)`, so values can't be
   swapped by mistake.
-- If `tools.letter` changes, `letter run` asks a person to confirm it. Confirmed
-  copies are kept in `~/.loveletter`.
+- If `tools.letter` changes, `letter run` asks a person to confirm it before
+  starting any server. Confirmed copies are kept in `~/.loveletter`.
+- Servers start before the program does, and every tool on an `allow` line has to
+  exist. A mistake shows up before anything has happened.
+- Names in a program only have letters, numbers and `_`. If a tool's real name has
+  something else, such as `read-page`, write `_` in its place: `read_page`.
+- A server gets your environment variables, except the ones that sign you in to
+  Claude. What it prints goes to `runs/`, never to the screen, where it could
+  imitate an approval.
 - Nothing in a program can mark data as trusted.
 
 **`ask`**
 - It can't use risky tools, so every risky action is its own line of code.
-- It needs `max_steps` whenever it has tools.
+- The model only gets the tools on its `tools` line. Asking for any other tool
+  gets an error back.
+- It needs `max_steps` whenever it has tools. A step is one reply from the model,
+  and one reply can use several tools.
+- If a tool fails, the model is told and can try something else.
+- An answer that doesn't fit its type is asked for again, up to three times in
+  all. After that, or when the steps run out, the program stops.
 - It returns `Text` unless `->` names another type.
 - A long prompt can be its own file: `ask file "research.md"`. The file has to
   be inside the agent's folder, and its `{values}` follow the same rules.
@@ -94,22 +113,37 @@ Model settings will go in `settings.letter` once real models work.
 
 **Failure**
 - Any failure stops the program with an error that points to the line.
+- If the model can't be reached, or a tool that isn't risky doesn't answer, the
+  run can continue later from the same place.
 
 **Runs**
-- Each run writes a log of everything it needed from outside: model answers,
-  tool results and approvals.
+- Each run writes a log of everything it needed from outside: every model reply,
+  tool result and approval, including each step inside an `ask`.
 - Everything else a program does is the same every time. To continue a run, the
   program starts over and takes its earlier answers from the log. No process
   has to stay alive while a run waits.
 - A request is logged before it's made. If a crash leaves it unclear whether a
   risky tool finished, the run stops instead of doing it twice.
 - Only one process can work on a run at a time.
+- A run started with `--fake` always continues with `--fake`, so a rehearsal can't
+  end by doing something real.
+
+**Servers** (decided, not built yet)
+- `letter serve` is a small web server. It can be kept running, or packaged as a
+  container for a serverless platform such as Google Cloud Run. AWS Lambda can
+  come later.
+- A run that waits makes a private link. Its page shows the exact action with yes
+  and no buttons, and asks the person to sign in, so the log can say who answered.
+- Logs stay files: in a folder on a persistent server, or in cloud file storage on
+  a serverless one.
+- Labels are confirmed on a person's own computer when the agent is packaged. The
+  server refuses any others.
 
 ## Build order
 
-1. `letter check`
-2. `letter run` with a fake model and fake tools
-3. Claude and real MCP tools
+1. `letter check` (done)
+2. `letter run` with a fake model and fake tools (done)
+3. Claude and real MCP tools (done)
 4. `letter serve`, for persistent servers and serverless functions
 5. A guide for coding agents, then the four tests below
 
@@ -123,11 +157,11 @@ Model settings will go in `settings.letter` once real models work.
 
 ## Open questions
 
-- **Logs on serverless.** The disk there is usually temporary, so logs need
-  somewhere lasting to live.
-- **Approvals on a server.** A person needs a way to answer without a terminal,
-  and we need to know who answered.
-- **Labels on a server.** A person has to confirm them before deployment.
+- **Environment variables.** Every server gets nearly all of yours. Should
+  `tools.letter` list which ones each server needs?
+- **Servers at a web address.** Only servers started by a command work for now.
+- **When a model refuses.** The run stops. The Claude API can hand the request to
+  another model instead, but then `settings.letter` wouldn't say what ran.
 - **Agent inputs.** Tool inputs have names, but agent inputs go by position.
 - **Making records.** Only `ask` can create one for now.
 

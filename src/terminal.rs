@@ -13,11 +13,14 @@ pub fn approve(tool: &str, inputs: &[(String, Json)]) -> Option<bool> {
     yes_or_no(&message, "Approve this?")
 }
 
-/// Shows what changed in the labels. `None` means nobody is there.
+/// Shows what changed in `tools.letter`. `None` means nobody is there.
 pub fn confirm_labels(file: &str, changes: &[String]) -> Option<bool> {
     let changes = quote(&changes.join("\n"));
-    let message = format!("{file} is new or has changed since you last confirmed it:\n{changes}");
-    yes_or_no(&message, "Are these labels right?")
+    let message = format!(
+        "{file} is new or has changed since you last confirmed it. Its commands run on your \
+         computer, and its labels decide what needs your approval:\n{changes}"
+    );
+    yes_or_no(&message, "Is it right?")
 }
 
 fn yes_or_no(message: &str, question: &str) -> Option<bool> {
@@ -38,6 +41,13 @@ fn yes_or_no(message: &str, question: &str) -> Option<bool> {
             _ => {}
         }
     }
+}
+
+/// Text with its lines kept and everything else that could control the
+/// terminal spelled out.
+pub fn printable(text: &str) -> String {
+    let lines: Vec<String> = text.split('\n').map(visible).collect();
+    lines.join("\n")
 }
 
 /// Puts a mark before each line, so text can't pass itself off as ours.

@@ -115,7 +115,7 @@ fn explains_when_it_cannot_start() {
     let cases: [(&[&str], &str); 5] = [
         (&[], "Usage:"),
         (&["check", "missing.letter"], "can't read missing.letter"),
-        (&["run", OUTREACH], "needs `--fake` for now"),
+        (&["run", OUTREACH, "to=ana"], "the input `topic` is missing"),
         (
             &["run", OUTREACH, "--fake", "to"],
             "should look like name=value",

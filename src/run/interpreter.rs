@@ -4,7 +4,7 @@
 //! a bug. It only sees the path a run takes, so it's a second net and not a
 //! replacement for `check`.
 
-use super::outside::{Outside, Reply, Request};
+use super::outside::{Conversation, Outside, Reply, Request};
 use super::value::{Value, schema};
 use crate::diagnostic::{Diagnostic, Span};
 use crate::labels::Labels;
@@ -16,11 +16,13 @@ use std::collections::HashMap;
 #[derive(Debug)]
 pub enum Stop {
     Failed(Diagnostic),
+    /// Something it needs isn't working for now. It can continue later.
+    Paused(Diagnostic),
     /// It needs a person, and nobody is there. It can continue later.
     Waiting,
 }
 
-type Result<T> = std::result::Result<T, Stop>;
+pub(super) type Result<T> = std::result::Result<T, Stop>;
 
 pub fn run(
     program: &Program,
@@ -68,8 +70,8 @@ enum Next {
     Return(Option<Tracked>),
 }
 
-struct Interpreter<'a> {
-    program: &'a Program,
+pub(super) struct Interpreter<'a> {
+    pub(super) program: &'a Program,
     labels: &'a Labels,
     outside: &'a mut dyn Outside,
 }
@@ -346,14 +348,35 @@ impl<'a> Interpreter<'a> {
             }
         }
         let request = Request::UseTool {
-            tool: name,
+            tool: name.clone(),
             inputs,
             risky: label.risky,
         };
+        match self.use_tool_now(request, span)? {
+            Ok(text) => Ok(Tracked {
+                value: Value::Text(text),
+                untrusted: untrusted || label.untrusted,
+            }),
+            Err(error) => Err(failed(
+                span,
+                format!("`{name}` failed: {error}"),
+                "check the inputs it was given, then run it again",
+            )),
+        }
+    }
+
+    /// Returns the tool's text, or what the tool says went wrong.
+    pub(super) fn use_tool_now(
+        &mut self,
+        request: Request,
+        span: Span,
+    ) -> Result<std::result::Result<String, String>> {
         let reply = self.request(request, span)?;
-        let value = self.read(&reply, &Type::Text, span)?;
-        let untrusted = untrusted || label.untrusted;
-        Ok(Tracked { value, untrusted })
+        Ok(match (reply.as_str(), reply["error"].as_str()) {
+            (Some(text), _) => Ok(text.to_string()),
+            (None, Some(error)) => Err(error.to_string()),
+            (None, None) => Err(format!("it returned {reply} instead of text")),
+        })
     }
 
     fn ask(&mut self, ask: &'a Ask, span: Span, scope: &mut Scope<'a>) -> Result<Tracked> {
@@ -365,30 +388,26 @@ impl<'a> Interpreter<'a> {
             untrusted |= label.untrusted;
         }
         let ty = ask.output.as_ref().map_or(&Type::Text, |output| &output.ty);
-        let request = Request::Ask {
+        let conversation = Conversation {
             prompt: prompt.value.to_string(),
             schema: schema(ty, self.program),
             tools: ask.tools.iter().map(Tool::to_string).collect(),
             max_steps: ask.max_steps,
+            turns: Vec::new(),
         };
-        let reply = self.request(request, span)?;
-        let value = self.read(&reply, ty, span)?;
+        let value = self.converse(conversation, ty, span)?;
         Ok(Tracked { value, untrusted })
     }
 
-    fn request(&mut self, request: Request, span: Span) -> Result<Json> {
+    pub(super) fn request(&mut self, request: Request, span: Span) -> Result<Json> {
         match self.outside.perform(&request) {
             Reply::Ready(reply) => Ok(reply),
             Reply::Waiting => Err(Stop::Waiting),
+            Reply::Paused { message, fix } => {
+                Err(Stop::Paused(Diagnostic::new(span, message, fix)))
+            }
             Reply::Failed { message, fix } => Err(failed(span, message, fix)),
         }
-    }
-
-    fn read(&self, reply: &Json, ty: &Type, span: Span) -> Result<Value> {
-        Value::from_json(reply, ty, self.program).map_err(|error| {
-            let message = format!("the answer has the wrong type: {error}");
-            failed(span, message, "run it again, or make the prompt clearer")
-        })
     }
 }
 
@@ -411,6 +430,6 @@ fn guard(holds: bool, span: Span) -> Result<()> {
     Err(failed(span, message, fix))
 }
 
-fn failed(span: Span, message: impl Into<String>, fix: impl Into<String>) -> Stop {
+pub(super) fn failed(span: Span, message: impl Into<String>, fix: impl Into<String>) -> Stop {
     Stop::Failed(Diagnostic::new(span, message, fix))
 }

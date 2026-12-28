@@ -10,6 +10,7 @@ pub mod labels;
 pub mod project;
 mod prompts;
 pub mod run;
+pub mod settings;
 pub mod syntax;
 pub mod terminal;
 

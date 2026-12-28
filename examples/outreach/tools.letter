@@ -1,4 +1,8 @@
-# Labels for each tool. A person should review every change to this file.
+# The servers this agent uses, and a label for each tool. A person should review
+# every change to this file.
+#
+# `web-server` and `email-server` are placeholders. Replace each one with the
+# command that starts your own server.
 server web = "web-server":
     search: untrusted
     read: untrusted

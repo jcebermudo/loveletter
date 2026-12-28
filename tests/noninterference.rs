@@ -183,7 +183,9 @@ fn run(text: &str, labels: &Labels, world: u64) -> Seen {
                 approved = true;
                 json!(true)
             }
-            Request::Ask { prompt, .. } => json!(format!("answer to {prompt}")),
+            Request::AskModel { conversation, .. } => {
+                json!({"answer": format!("answer to {}", conversation.prompt)})
+            }
             Request::UseTool { tool, .. } if tool == "web.read" => {
                 seen.read_untrusted = true;
                 json!(random.pick(&["x", "x", "y", "z"]))

@@ -3,14 +3,17 @@
 //! A run can stop at any moment and continue in another process, so the same
 //! program works in a terminal, on a server or in a serverless function.
 
+mod ask;
+pub mod claude;
 pub mod fake;
 pub mod interpreter;
 mod log;
+pub mod mcp;
 pub mod outside;
+pub mod real;
 pub mod value;
 
 use crate::project::Project;
-use crate::syntax::ast::{Agent, Program};
 use interpreter::Stop;
 use log::{Log, Logged};
 use outside::Outside;
@@ -24,27 +27,43 @@ pub struct Run {
     pub result: Result<Option<Value>, Stop>,
 }
 
+/// What a log says about how its run started.
+pub struct Started {
+    pub program: PathBuf,
+    /// Whether the model and tools are fake. A run has to continue the way it
+    /// started, or a rehearsal could end by sending a real email.
+    pub fake: bool,
+}
+
 /// Starts a run. An error means it never started.
 pub fn start(
     project: &Project,
     inputs: Map<String, Json>,
+    fake: bool,
     outside: &mut dyn Outside,
 ) -> Result<Run, String> {
-    let values = read_inputs(project.main_agent()?, &inputs, &project.program)?;
+    let values = read_inputs(project, &inputs)?;
     let program = project.path.file_name().unwrap_or_default();
-    let first = json!({"start": {"program": program.to_string_lossy(), "inputs": inputs}});
-    let log = Log::create(&project.folder().join("runs"), first)
+    let program = program.to_string_lossy();
+    let first = json!({"start": {"program": program, "fake": fake, "inputs": inputs}});
+    let log = Log::create(&logs_folder(project), first)
         .map_err(|error| format!("can't create a log: {error}"))?;
     run(project, values, log, outside)
 }
 
-/// The program a log belongs to.
-pub fn program_of(log: &Path) -> Result<PathBuf, String> {
+fn logs_folder(project: &Project) -> PathBuf {
+    project.folder().join("runs")
+}
+
+pub fn started(log: &Path) -> Result<Started, String> {
     let start = log::read_start(log)?;
-    let program = start["program"].as_str().ok_or("this log has no program")?;
+    let (Some(program), Some(fake)) = (start["program"].as_str(), start["fake"].as_bool()) else {
+        return Err("this log doesn't say how its run started".to_string());
+    };
     // Logs are kept in `runs`, inside the agent's folder.
     let folder = log.parent().unwrap_or(Path::new("")).join("..");
-    Ok(folder.join(program))
+    let program = folder.join(program);
+    Ok(Started { program, fake })
 }
 
 /// Continues a run from its log.
@@ -53,7 +72,7 @@ pub fn resume(project: &Project, log: &Path, outside: &mut dyn Outside) -> Resul
     let inputs = start["inputs"]
         .as_object()
         .ok_or("this log has no inputs")?;
-    let values = read_inputs(project.main_agent()?, inputs, &project.program)?;
+    let values = read_inputs(project, inputs)?;
     run(project, values, Log::open(log)?, outside)
 }
 
@@ -75,7 +94,7 @@ fn run(
     let last = match &result {
         Ok(output) => Some(json!({"done": output.as_ref().map(Value::to_json)})),
         Err(Stop::Failed(problem)) => Some(json!({"failed": problem.message})),
-        Err(Stop::Waiting) => None,
+        Err(Stop::Paused(_) | Stop::Waiting) => None,
     };
     if let Some(last) = last {
         log.write(&last)
@@ -87,11 +106,9 @@ fn run(
     })
 }
 
-fn read_inputs(
-    agent: &Agent,
-    inputs: &Map<String, Json>,
-    program: &Program,
-) -> Result<Vec<Value>, String> {
+/// Turns the main agent's inputs into values, or says what's wrong with them.
+pub fn read_inputs(project: &Project, inputs: &Map<String, Json>) -> Result<Vec<Value>, String> {
+    let (agent, program) = (project.main_agent()?, &project.program);
     let known = |name: &String| agent.inputs.iter().any(|input| input.name.text == *name);
     if let Some(name) = inputs.keys().find(|name| !known(name)) {
         return Err(format!(

@@ -13,8 +13,6 @@ pub struct Labels {
 
 #[derive(Debug)]
 struct Server {
-    /// The command that starts the server.
-    #[allow(dead_code, reason = "used once real tools work")]
     command: String,
     tools: HashMap<String, Label>,
 }
@@ -49,6 +47,11 @@ impl Labels {
 
     pub fn has_server(&self, name: &str) -> bool {
         self.servers.contains_key(name)
+    }
+
+    /// The command that starts a server.
+    pub fn command(&self, server: &str) -> Option<&str> {
+        self.servers.get(server).map(|s| s.command.as_str())
     }
 
     pub fn of(&self, tool: &Tool) -> Label {

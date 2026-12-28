@@ -20,6 +20,18 @@ unsafe_code = "forbid"
 # Some tests check many thousands of programs.
 opt-level = 1
 
+[[example]]
+# A small MCP server that the tests start.
+name = "test_mcp_server"
+path = "tests/servers/mcp.rs"
+
 [dependencies]
+anthropic = "0.5"
+rmcp = { version = "3.17", default-features = false, features = ["client", "transport-child-process"] }
 # `float_roundtrip` keeps numbers exact when a run continues from its log.
 serde_json = { version = "1", features = ["float_roundtrip"] }
+shlex = "2"
+tokio = { version = "1", features = ["process", "rt-multi-thread", "time"] }
+
+[dev-dependencies]
+anthropic = { version = "0.5", features = ["test-util"] }

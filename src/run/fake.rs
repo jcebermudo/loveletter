@@ -10,12 +10,13 @@ pub struct Fake;
 impl Outside for Fake {
     fn perform(&mut self, request: &Request) -> Reply {
         match request {
-            Request::Ask { schema, .. } => Reply::Ready(value(schema, "answer")),
+            Request::AskModel { conversation, .. } => {
+                Reply::Ready(json!({"answer": value(&conversation.schema, "answer")}))
+            }
             Request::UseTool { tool, .. } => Reply::Ready(json!(format!("fake {tool} result"))),
-            Request::Approve { tool, inputs } => match terminal::approve(tool, inputs) {
-                Some(answer) => Reply::Ready(json!(answer)),
-                None => Reply::Waiting,
-            },
+            Request::Approve { tool, inputs } => {
+                Reply::from_person(terminal::approve(tool, inputs))
+            }
         }
     }
 }

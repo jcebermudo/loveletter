@@ -30,9 +30,7 @@ struct Past {
 impl Log {
     /// Creates the next log in a folder: `1.jsonl`, `2.jsonl` and so on.
     pub fn create(folder: &Path, first: Json) -> io::Result<Log> {
-        fs::create_dir_all(folder)?;
-        // Logs can hold private data, so keep them out of git.
-        fs::write(folder.join(".gitignore"), "*\n")?;
+        create_folder(folder)?;
         let mut number = 1;
         let (path, file) = loop {
             let path = folder.join(format!("{number}.jsonl"));
@@ -92,6 +90,12 @@ impl Log {
         self.file.write_all(format!("{line}\n").as_bytes())?;
         self.file.sync_data()
     }
+}
+
+/// Creates the folder for logs. They can hold private data, so git ignores it.
+pub fn create_folder(folder: &Path) -> io::Result<()> {
+    fs::create_dir_all(folder)?;
+    fs::write(folder.join(".gitignore"), "*\n")
 }
 
 pub fn read_start(path: &Path) -> Result<Json, String> {

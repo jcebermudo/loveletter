@@ -4,18 +4,22 @@ use loveletter::diagnostic::Source;
 use loveletter::project::{LoadError, Project};
 use loveletter::run::fake::Fake;
 use loveletter::run::interpreter::Stop;
+use loveletter::run::outside::Outside;
+use loveletter::run::real::Real;
 use loveletter::run::{self, Run};
 use loveletter::syntax::ast::{Agent, Type};
 use loveletter::{confirm, terminal};
 use serde_json::{Map, Value as Json};
+use std::io::{self, IsTerminal};
 use std::path::Path;
 use std::process::ExitCode;
 
 const USAGE: &str = "\
 Usage:
   letter check <agent>                            find problems
+  letter run <agent> [name=value ...]             run with Claude and real tools
   letter run <agent> --fake [name=value ...]      run with a fake model and tools
-  letter resume <log>                             continue a run that's waiting
+  letter resume <log>                             continue a run that stopped to wait
 
 <agent> is a folder like examples/outreach, or a .letter file.";
 
@@ -25,8 +29,8 @@ enum Exit {
     Problems(String),
     /// 2: the command couldn't start.
     CannotStart(String),
-    /// 3: the run needs a person, and can continue later.
-    Waiting(String),
+    /// 3: the run stopped partway, and can continue later.
+    CanContinue(String),
 }
 
 fn main() -> ExitCode {
@@ -34,10 +38,8 @@ fn main() -> ExitCode {
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let result = match args[..] {
         ["check", agent] => check(agent),
-        ["run", agent, "--fake", ref inputs @ ..] => start(agent, inputs),
-        ["run", ..] => Err(Exit::CannotStart(format!(
-            "`letter run` needs `--fake` for now. Real models and tools come next.\n\n{USAGE}"
-        ))),
+        ["run", agent, "--fake", ref inputs @ ..] => start(agent, inputs, true),
+        ["run", agent, ref inputs @ ..] => start(agent, inputs, false),
         ["resume", log] => resume(log),
         _ => Err(Exit::CannotStart(USAGE.to_string())),
     };
@@ -45,9 +47,10 @@ fn main() -> ExitCode {
         Ok(()) => return ExitCode::SUCCESS,
         Err(Exit::Problems(message)) => (1, message),
         Err(Exit::CannotStart(message)) => (2, message),
-        Err(Exit::Waiting(message)) => (3, message),
+        Err(Exit::CanContinue(message)) => (3, message),
     };
-    eprintln!("{message}");
+    // It can quote a model or a web page, so it's made safe to print.
+    eprintln!("{}", terminal::printable(&message));
     ExitCode::from(code)
 }
 
@@ -57,22 +60,34 @@ fn check(agent: &str) -> Result<(), Exit> {
     Ok(())
 }
 
-fn start(agent: &str, inputs: &[&str]) -> Result<(), Exit> {
+fn start(agent: &str, inputs: &[&str], fake: bool) -> Result<(), Exit> {
     let project = load(Path::new(agent))?;
     let main_agent = project.main_agent().map_err(Exit::CannotStart)?;
     let inputs = read_inputs(main_agent, inputs).map_err(Exit::CannotStart)?;
-    labels_confirmed(&project.labels_file)?;
-    let run = run::start(&project, inputs, &mut Fake).map_err(Exit::CannotStart)?;
+    run::read_inputs(&project, &inputs).map_err(Exit::CannotStart)?;
+    let mut world = world(&project, fake)?;
+    let run = run::start(&project, inputs, fake, &mut *world).map_err(Exit::CannotStart)?;
     finish(&project, run)
 }
 
 fn resume(log: &str) -> Result<(), Exit> {
     let log = Path::new(log);
-    let program = run::program_of(log).map_err(Exit::CannotStart)?;
-    let project = load(&program)?;
-    labels_confirmed(&project.labels_file)?;
-    let run = run::resume(&project, log, &mut Fake).map_err(Exit::CannotStart)?;
+    let started = run::started(log).map_err(Exit::CannotStart)?;
+    let project = load(&started.program)?;
+    let mut world = world(&project, started.fake)?;
+    let run = run::resume(&project, log, &mut *world).map_err(Exit::CannotStart)?;
     finish(&project, run)
+}
+
+/// Gets the model and tools ready. This can start programs named in
+/// `tools.letter`, so a person has to confirm that file first.
+fn world(project: &Project, fake: bool) -> Result<Box<dyn Outside>, Exit> {
+    labels_confirmed(&project.labels_file)?;
+    if fake {
+        return Ok(Box::new(Fake));
+    }
+    let real = Real::start(project).map_err(Exit::CannotStart)?;
+    Ok(Box::new(real))
 }
 
 fn load(path: &Path) -> Result<Project, Exit> {
@@ -120,8 +135,12 @@ fn finish(project: &Project, run: Run) -> Result<(), Exit> {
     let log = run.log.display();
     match run.result {
         Ok(output) => {
-            if let Some(output) = output {
-                println!("{output}");
+            match output.map(|output| output.to_string()) {
+                Some(output) if io::stdout().is_terminal() => {
+                    println!("{}", terminal::printable(&output));
+                }
+                Some(output) => println!("{output}"),
+                None => {}
             }
             eprintln!("log: {log}");
             Ok(())
@@ -130,7 +149,14 @@ fn finish(project: &Project, run: Run) -> Result<(), Exit> {
             let problem = project.source.render(&problem);
             Err(Exit::Problems(format!("{problem}log: {log}")))
         }
-        Err(Stop::Waiting) => Err(Exit::Waiting(format!(
+        Err(Stop::Paused(problem)) => {
+            let problem = project.source.render(&problem);
+            Err(Exit::CanContinue(format!(
+                "{problem}Then continue the run. Nothing it already did is done again:\n  \
+                 letter resume {log}"
+            )))
+        }
+        Err(Stop::Waiting) => Err(Exit::CanContinue(format!(
             "Waiting for a person to approve the next step. To continue, run this in a terminal:\n  \
              letter resume {log}"
         ))),

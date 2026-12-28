@@ -1,0 +1,4 @@
+# Explains a topic in one sentence. It only needs a model, so it's a good
+# first program to run.
+agent explain(topic: Text) -> Text:
+    return ask "Explain {topic} in one short sentence that a child would understand."
