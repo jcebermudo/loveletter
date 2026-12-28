@@ -15,3 +15,11 @@ path = "src/main.rs"
 
 [lints.rust]
 unsafe_code = "forbid"
+
+[profile.test]
+# Some tests check many thousands of programs.
+opt-level = 1
+
+[dependencies]
+# `float_roundtrip` keeps numbers exact when a run continues from its log.
+serde_json = { version = "1", features = ["float_roundtrip"] }

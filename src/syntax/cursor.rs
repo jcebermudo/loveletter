@@ -1,6 +1,6 @@
 //! Steps through tokens. Shared by the program parser and the label parser.
 
-use super::ast::Name;
+use super::ast::{Name, TextPart};
 use super::lexer::{Token, tokenize};
 use crate::diagnostic::{Diagnostic, Result, Span};
 
@@ -22,6 +22,12 @@ impl Cursor {
 
     pub fn peek(&self) -> &Token {
         &self.tokens[self.next].0
+    }
+
+    /// The token after the next one.
+    pub fn peek_second(&self) -> &Token {
+        let last = self.tokens.len() - 1;
+        &self.tokens[(self.next + 1).min(last)].0
     }
 
     /// Where the next token is.
@@ -91,6 +97,25 @@ impl Cursor {
                 Ok(Name { text, span })
             }
             _ => Err(self.unexpected(what, &format!("add {what} here"))),
+        }
+    }
+
+    /// Reads text that has no `{values}` in it.
+    pub fn plain_text(&mut self, what: &str) -> Result<Name> {
+        let Token::Text(parts) = self.peek().clone() else {
+            return Err(self.unexpected(&format!("{what} in quotes"), &format!("add {what} here")));
+        };
+        let (_, span) = self.advance();
+        match &parts[..] {
+            [TextPart::Literal(text)] => Ok(Name {
+                text: text.clone(),
+                span,
+            }),
+            _ => Err(Diagnostic::new(
+                span,
+                format!("{what} has to be plain text"),
+                "write it without `{...}`",
+            )),
         }
     }
 

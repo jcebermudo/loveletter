@@ -1,0 +1,7 @@
+# `file` can also be an ordinary name.
+record Person:
+    name: Text
+
+agent write(person: Person, file: Text) -> Text:
+    letter = ask file "prompts/letter.md"
+    return ask file -> Text

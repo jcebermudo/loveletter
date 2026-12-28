@@ -4,6 +4,6 @@ agent remind(to: Text, urgent: Bool, names: List[Text]):
     time = clock.now()
     greeting = ask "Write a greeting for {time}"
     if urgent:
-        email.send(to, greeting)
+        email.send(to: to, body: greeting)
     for name in names:
-        email.send(name, "Hello {name}")
+        email.send(to: name, body: "Hello {name}")

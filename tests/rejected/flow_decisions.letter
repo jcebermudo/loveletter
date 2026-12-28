@@ -5,50 +5,50 @@ record Notes:
 
 agent in_if(to: Text):
     allow web.read, email.send
-    page = web.read("example.com")
+    page = web.read(url: "example.com")
     notes = ask "Summarize {page}" -> Notes
     if notes.urgent:
-        email.send(to, "Call me")  # error: untrusted data decides whether `email.send` runs
+        email.send(to: to, body: "Call me")  # error: untrusted data decides whether `email.send` runs
     elif to == "a":
-        email.send(to, "Hello")  # error: untrusted data decides whether `email.send` runs
+        email.send(to: to, body: "Hello")  # error: untrusted data decides whether `email.send` runs
     else:
-        email.send(to, "All good")  # error: untrusted data decides whether `email.send` runs
-    email.send(to, "This always runs")
+        email.send(to: to, body: "All good")  # error: untrusted data decides whether `email.send` runs
+    email.send(to: to, body: "This always runs")
 
 agent in_for(to: Text):
     allow web.read, email.send
-    page = web.read("example.com")
+    page = web.read(url: "example.com")
     notes = ask "Summarize {page}" -> Notes
     for item in notes.items:
-        email.send(to, "Another one")  # error: untrusted data decides whether `email.send` runs
-    email.send(to, "This always runs")
+        email.send(to: to, body: "Another one")  # error: untrusted data decides whether `email.send` runs
+    email.send(to: to, body: "This always runs")
 
 agent through_a_flag(to: Text):
     allow web.read, email.send
     call = false
-    if web.read("example.com") == "urgent":
+    if web.read(url: "example.com") == "urgent":
         call = true
     if call:
-        email.send(to, "Call me")  # error: untrusted data decides whether `email.send` runs
+        email.send(to: to, body: "Call me")  # error: untrusted data decides whether `email.send` runs
 
 agent after_return(to: Text):
     allow web.read, email.send
-    if web.read("example.com") != "urgent":
+    if web.read(url: "example.com") != "urgent":
         return
-    email.send(to, "Call me")  # error: untrusted data decides whether `email.send` runs
+    email.send(to: to, body: "Call me")  # error: untrusted data decides whether `email.send` runs
 
 agent after_nested_return(to: Text, quiet: Bool):
     allow web.read, email.send
     if quiet:
-        if web.read("example.com") != "urgent":
+        if web.read(url: "example.com") != "urgent":
             return
-    email.send(to, "Call me")  # error: untrusted data decides whether `email.send` runs
+    email.send(to: to, body: "Call me")  # error: untrusted data decides whether `email.send` runs
 
 agent in_and(to: Text):
     allow web.read
-    sent = web.read("example.com") == "urgent" and send(to)
+    sent = web.read(url: "example.com") == "urgent" and send(to)
 
 agent send(to: Text) -> Bool:
     allow email.send
-    email.send(to, "Call me")  # error: untrusted data decides whether `email.send` runs
+    email.send(to: to, body: "Call me")  # error: untrusted data decides whether `email.send` runs
     return true

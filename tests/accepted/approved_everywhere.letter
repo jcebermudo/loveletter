@@ -5,10 +5,10 @@ record Notes:
 
 agent remind(to: Text) -> Text:
     allow web.read, email.send
-    page = web.read("example.com")
+    page = web.read(url: "example.com")
     notes = ask "Summarize {page}" -> Notes
     if not notes.urgent:
         return "Nothing to do"
     for person in notes.people:
-        email.send(person, page) with approval
+        email.send(to: person, body: page) with approval
     return "Done"

@@ -4,34 +4,34 @@ record Draft:
 
 agent direct(to: Text):
     allow web.read, email.send
-    email.send(to, web.read("example.com"))  # error: untrusted data reaches `email.send`
+    email.send(to: to, body: web.read(url: "example.com"))  # error: untrusted data reaches `email.send`
 
 agent through_names(to: Text):
     allow web.read, email.send
-    page = web.read("example.com")
+    page = web.read(url: "example.com")
     copy = page
-    email.send(to, "See {copy}")  # error: untrusted data reaches `email.send`
+    email.send(to: to, body: "See {copy}")  # error: untrusted data reaches `email.send`
 
 agent through_prompt(to: Text):
     allow web.read, email.send
-    page = web.read("example.com")
+    page = web.read(url: "example.com")
     draft = ask "Shorten {page}" -> Draft
-    email.send(to, draft.body)  # error: untrusted data reaches `email.send`
+    email.send(to: to, body: draft.body)  # error: untrusted data reaches `email.send`
 
 agent through_ask_tools(to: Text):
     allow web.search, email.send
     answer = ask "What's new?":
         tools: web.search
         max_steps: 3
-    email.send(to, answer)  # error: untrusted data reaches `email.send`
+    email.send(to: to, body: answer)  # error: untrusted data reaches `email.send`
 
 agent through_list(to: Text):
     allow web.read, email.send
-    pages = ["Hello"] + [web.read("example.com")]
+    pages = ["Hello"] + [web.read(url: "example.com")]
     for page in pages:
-        email.send(to, page)  # error: untrusted data reaches `email.send`
+        email.send(to: to, body: page)  # error: untrusted data reaches `email.send`
 
 agent through_tool(to: Text):
     allow web.read, clock.now, email.send
-    time = clock.now(web.read("example.com"))
-    email.send(to, time)  # error: untrusted data reaches `email.send`
+    time = clock.now(zone: web.read(url: "example.com"))
+    email.send(to: to, body: time)  # error: untrusted data reaches `email.send`

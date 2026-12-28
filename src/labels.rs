@@ -1,9 +1,8 @@
 //! The safety labels in `tools.letter`.
 
 use crate::diagnostic::{Diagnostic, Result};
-use crate::syntax::ast::{Name, TextPart, Tool};
+use crate::syntax::ast::{Name, Tool};
 use crate::syntax::cursor::Cursor;
-use crate::syntax::lexer::Token;
 use std::collections::HashMap;
 
 /// Every server in `tools.letter`, by name.
@@ -15,7 +14,7 @@ pub struct Labels {
 #[derive(Debug)]
 struct Server {
     /// The command that starts the server.
-    #[allow(dead_code, reason = "used once `letter run` exists")]
+    #[allow(dead_code, reason = "used once real tools work")]
     command: String,
     tools: HashMap<String, Label>,
 }
@@ -63,28 +62,12 @@ fn server(c: &mut Cursor) -> Result<(Name, Server)> {
     c.expect("server")?;
     let name = c.name("a server name")?;
     c.expect("=")?;
-    let command = command(c)?;
+    let command = c.plain_text("a command")?.text;
     let mut tools = HashMap::new();
     for (name, label) in c.block(tool_label)? {
         insert_once(&mut tools, name, label)?;
     }
     Ok((name, Server { command, tools }))
-}
-
-fn command(c: &mut Cursor) -> Result<String> {
-    let text = match c.peek() {
-        Token::Text(parts) => parts.clone(),
-        _ => return Err(c.unexpected("a command in quotes", "write how to start the server")),
-    };
-    let (_, span) = c.advance();
-    match &text[..] {
-        [TextPart::Literal(command)] => Ok(command.clone()),
-        _ => Err(Diagnostic::new(
-            span,
-            "a server's command has to be plain text",
-            "write the command without `{...}`",
-        )),
-    }
 }
 
 fn tool_label(c: &mut Cursor) -> Result<(Name, Label)> {

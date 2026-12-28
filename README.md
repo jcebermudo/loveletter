@@ -7,31 +7,32 @@ read it and know what an agent is able to do.
 agent outreach(topic: Text, to: Text) -> Text:
     allow web.search, web.read, email.send
 
-    notes = ask "Find three recent facts about {topic}" -> List[Text]:
+    notes = ask file "research.md" -> List[Text]:
         tools: web.search, web.read
         max_steps: 10
 
     draft = ask "Write a short email about {topic} using {notes}" -> Draft
 
-    email.send(to, draft.subject, draft.body) with approval
+    email.send(to: to, subject: draft.subject, body: draft.body) with approval
     return "Sent to {to}"
 ```
 
-`letter check` refuses this program if you remove `with approval`, because the
+Loveletter refuses this program if you remove `with approval`, because the
 email is based on web pages and nobody has looked at it:
 
 ```
 error: untrusted data reaches `email.send` without approval
   --> outreach.letter:15:5
-15 |     email.send(to, draft.subject, draft.body)
-   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+15 |     email.send(to: to, subject: draft.subject, body: draft.body)
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 why: line 10: `web.search` is labeled untrusted
 why: line 9: so `notes` is untrusted
 why: line 13: so `draft` is untrusted
 fix: add `with approval` after the call
 ```
 
-**Status:** `letter check` works. Running programs comes next. See
+**Status:** early development. Programs can be checked, and run with a fake
+model and fake tools. Claude and real tools come next, then servers. See
 [DESIGN.md](DESIGN.md) for the rules, the limits and the plan.
 
 ## Try it
@@ -39,23 +40,31 @@ fix: add `with approval` after the call
 You need [Rust](https://rustup.rs).
 
 ```
-cargo run -- check examples/outreach/outreach.letter
+cargo run -- check examples/outreach
+cargo run -- run examples/outreach --fake topic=honeybees to=ana@example.com
 ```
+
+If nobody is there to approve the email, the run waits. Continue it with
+`letter resume` and the log it names.
 
 ## Find your way around
 
 | Path | What's there |
 |---|---|
 | `src/main.rs` | The `letter` command |
-| `src/lib.rs` | The steps from a file to its problems |
+| `src/project.rs` | Loads an agent's folder |
 | `src/syntax/` | Turns text into a tree |
+| `src/prompts.rs` | Fills in prompts kept in their own files |
 | `src/labels.rs` | Reads the safety labels in `tools.letter` |
+| `src/confirm.rs` | Remembers which labels a person confirmed |
 | `src/check/` | Finds problems, with one file per kind |
 | `src/check/flow.rs` | Follows untrusted data, the heart of the language |
+| `src/run/interpreter.rs` | Runs a program |
+| `src/run/log.rs` | Logs a run, and lets it continue later |
+| `src/run/outside.rs` | What a program can ask of models, tools and people |
+| `src/terminal.rs` | Asks a person questions |
 | `src/diagnostic.rs` | How errors are built and shown |
-| `examples/` | Programs to read and copy |
-| `tests/accepted/` | Programs that must pass |
-| `tests/rejected/` | Programs that must fail, with each error marked on its line |
+| `examples/` | Agents to read and copy |
 
 ## Test it
 
@@ -63,6 +72,18 @@ cargo run -- check examples/outreach/outreach.letter
 cargo test
 ```
 
+| Path | What it tests |
+|---|---|
+| `tests/accepted/` | Programs that must pass |
+| `tests/rejected/` | Programs that must fail, with each error marked on its line |
+| `tests/noninterference.rs` | The main safety promise, on 30,000 random programs |
+| `tests/run.rs` | Results, approvals, crashes and continuing |
+| `tests/command.rs` | The `letter` command |
+
 To test a rule, add a program to `tests/accepted` or `tests/rejected`. In a
 rejected program, end each line that should fail with `# error: ` and part of
 the message.
+
+## License
+
+[MIT](LICENSE-MIT) or [Apache 2.0](LICENSE-APACHE), whichever you prefer.

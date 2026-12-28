@@ -234,7 +234,7 @@ impl Flow<'_> {
                 inputs,
                 approval,
             } => {
-                let trust = self.any(inputs, scope);
+                let trust = self.any(inputs.iter().map(|i| &i.value), scope);
                 if self.labels.of(tool).risky && !approval {
                     self.needs_approval(tool, expr.span, &trust, &scope.line());
                 }

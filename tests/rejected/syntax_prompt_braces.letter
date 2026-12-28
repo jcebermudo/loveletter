@@ -1,0 +1,2 @@
+agent a():
+    b = ask file "prompts/braces.md"  # error: braces on line 2 of this file can only hold

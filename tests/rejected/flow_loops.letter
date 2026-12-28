@@ -3,21 +3,21 @@ agent later_pass(to: Text, sites: List[Text]):
     allow web.read, email.send
     body = "Hello"
     for site in sites:
-        email.send(to, body)  # error: untrusted data reaches `email.send`
-        body = web.read(site)
+        email.send(to: to, body: body)  # error: untrusted data reaches `email.send`
+        body = web.read(url: site)
 
 agent two_passes_later(to: Text, sites: List[Text]):
     allow web.read, email.send
     first = "Hello"
     second = "Hello"
     for site in sites:
-        email.send(to, first)  # error: untrusted data reaches `email.send`
+        email.send(to: to, body: first)  # error: untrusted data reaches `email.send`
         first = second
-        second = web.read(site)
+        second = web.read(url: site)
 
 agent return_in_pass(to: Text, sites: List[Text]):
     allow web.read, email.send
     for site in sites:
-        email.send(to, site)  # error: untrusted data decides whether `email.send` runs
-        if web.read(site) == "stop":
+        email.send(to: to, body: site)  # error: untrusted data decides whether `email.send` runs
+        if web.read(url: site) == "stop":
             return

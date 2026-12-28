@@ -3,7 +3,8 @@
 
 pub mod ast;
 pub mod cursor;
-pub mod lexer;
+mod lexer;
 mod parser;
 
+pub use lexer::template;
 pub use parser::parse;

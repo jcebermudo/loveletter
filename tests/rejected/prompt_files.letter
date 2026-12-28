@@ -1,0 +1,3 @@
+# Values inside prompt files follow the same rules as any others.
+agent undefined(page: Text):
+    a = ask file "prompts/summary.md"  # error: `reader` isn't defined here

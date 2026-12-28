@@ -1,0 +1,2 @@
+agent a():
+    b = ask file "nowhere.md"  # error: can't read `nowhere.md`

@@ -192,7 +192,15 @@ enum AskOption {
 
 fn ask(c: &mut Cursor) -> Result<Expr> {
     let start = c.expect("ask")?;
-    let prompt = expression(c)?;
+    let file = prompt_file(c)?;
+    let prompt = match &file {
+        // `prompts` fills this in from the file.
+        Some(file) => Expr {
+            kind: ExprKind::Text(Vec::new()),
+            span: file.span,
+        },
+        None => expression(c)?,
+    };
     let output = output_type(c)?;
     let span = start.to(output.as_ref().map_or(prompt.span, |ty| ty.span));
 
@@ -204,6 +212,7 @@ fn ask(c: &mut Cursor) -> Result<Expr> {
     };
     let mut ask = Ask {
         prompt,
+        file,
         output,
         tools: Vec::new(),
         max_steps: None,
@@ -225,6 +234,16 @@ fn ask(c: &mut Cursor) -> Result<Expr> {
         kind: ExprKind::Ask(Box::new(ask)),
         span,
     })
+}
+
+/// Reads `file "research.md"`. `file` isn't a keyword, so it can still be a name.
+fn prompt_file(c: &mut Cursor) -> Result<Option<Name>> {
+    if !c.at("file") || !matches!(c.peek_second(), Token::Text(_)) {
+        return Ok(None);
+    }
+    c.advance();
+    let text = c.plain_text("a file name")?;
+    Ok(Some(text))
 }
 
 fn ask_option(c: &mut Cursor) -> Result<AskOption> {
@@ -404,7 +423,18 @@ fn simple_value(c: &mut Cursor) -> Result<Expr> {
 fn tool_call(c: &mut Cursor, tool: Tool) -> Result<Expr> {
     let start = tool.span;
     c.expect("(")?;
-    let (inputs, mut end) = items_until(c, ")")?;
+    let inputs = c.list_until(")", tool_input)?;
+    let mut end = c.previous_span();
+    for (index, input) in inputs.iter().enumerate() {
+        let name = &input.name.text;
+        if inputs[..index].iter().any(|i| i.name.text == *name) {
+            return Err(Diagnostic::new(
+                input.name.span,
+                format!("`{name}` is given twice"),
+                "keep one of them",
+            ));
+        }
+    }
     let approval = c.eat("with");
     if approval {
         end = c.expect("approval")?;
@@ -417,6 +447,22 @@ fn tool_call(c: &mut Cursor, tool: Tool) -> Result<Expr> {
         },
         span: start.to(end),
     })
+}
+
+fn tool_input(c: &mut Cursor) -> Result<ToolInput> {
+    let has_name =
+        matches!(c.peek(), Token::Word(_)) && matches!(c.peek_second(), Token::Symbol(":"));
+    if !has_name {
+        return Err(Diagnostic::new(
+            c.span(),
+            "each input to a tool needs a name",
+            "write it as `name: value`, like `to: address`",
+        ));
+    }
+    let name = c.word("an input name")?;
+    c.expect(":")?;
+    let value = expression(c)?;
+    Ok(ToolInput { name, value })
 }
 
 /// Reads expressions up to a closing bracket, and returns where it was.

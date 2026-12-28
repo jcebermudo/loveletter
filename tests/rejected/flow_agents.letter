@@ -1,7 +1,7 @@
 # Untrusted data stays untrusted between agents.
 agent fetch() -> Text:
     allow web.read
-    return web.read("example.com")
+    return web.read(url: "example.com")
 
 agent pick() -> Text:
     if fetch() == "a":
@@ -13,28 +13,28 @@ agent fetch_unless(ready: Bool) -> Text:
     if ready:
         note = "ready"
     else:
-        return web.read("example.com")
+        return web.read(url: "example.com")
     return note
 
 agent send(to: Text, body: Text):
     allow email.send
-    email.send(to, body)  # error: untrusted data reaches `email.send`
+    email.send(to: to, body: body)  # error: untrusted data reaches `email.send`
 
 agent notify(to: Text):
     allow email.send
-    email.send(to, "Call me")  # error: untrusted data decides whether `email.send` runs
+    email.send(to: to, body: "Call me")  # error: untrusted data decides whether `email.send` runs
 
 agent uses_output(to: Text):
     allow email.send
-    email.send(to, fetch())  # error: untrusted data reaches `email.send`
+    email.send(to: to, body: fetch())  # error: untrusted data reaches `email.send`
 
 agent uses_decided_output(to: Text):
     allow email.send
-    email.send(to, pick())  # error: untrusted data reaches `email.send`
+    email.send(to: to, body: pick())  # error: untrusted data reaches `email.send`
 
 agent uses_output_of_one_path(to: Text):
     allow email.send
-    email.send(to, fetch_unless(true))  # error: untrusted data reaches `email.send`
+    email.send(to: to, body: fetch_unless(true))  # error: untrusted data reaches `email.send`
 
 agent passes_input(to: Text):
     send(to, "This is fine")

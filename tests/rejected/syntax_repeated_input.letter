@@ -1,0 +1,2 @@
+agent a(to: Text):
+    email.send(to: to, to: "Hi")  # error: `to` is given twice

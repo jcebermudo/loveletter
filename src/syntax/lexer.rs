@@ -64,6 +64,72 @@ fn is_word(text: &str) -> bool {
         && text.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
+/// Reads a prompt file. Its values get the span of the file's name in the
+/// program, since that's the file problems are shown in.
+pub fn template(text: &str, span: Span) -> Result<Vec<TextPart>> {
+    reject_reordered_text(text).map_err(|problem| Diagnostic { span, ..problem })?;
+    let mut parts = Vec::new();
+    let mut literal = String::new();
+    let mut rest = text;
+    while let Some(next) = rest.chars().next() {
+        if rest.starts_with(r"\{") || rest.starts_with(r"\}") {
+            literal.push_str(&rest[1..2]);
+            rest = &rest[2..];
+        } else if next == '{' {
+            let length = rest.find('}').map_or(rest.len(), |i| i + 1);
+            let Some(value) = value_from(&rest[..length], |_, _| span) else {
+                let line = text[..text.len() - rest.len()].matches('\n').count() + 1;
+                return Err(bad_value(
+                    span,
+                    &format!("braces on line {line} of this file"),
+                ));
+            };
+            parts.push(TextPart::Literal(mem::take(&mut literal)));
+            parts.push(TextPart::Value(value));
+            rest = &rest[length..];
+        } else {
+            literal.push(next);
+            rest = &rest[next.len_utf8()..];
+        }
+    }
+    parts.push(TextPart::Literal(literal));
+    Ok(parts)
+}
+
+/// Reads `{name}` or `{name.field}`. `span_of` turns the offset and length of
+/// each word into a span.
+fn value_from(hole: &str, span_of: impl Fn(usize, usize) -> Span) -> Option<Expr> {
+    let path = hole.strip_prefix('{')?.strip_suffix('}')?;
+    let mut offset = 0;
+    let mut value: Option<Expr> = None;
+    for word in path.split('.') {
+        if !is_word(word) {
+            return None;
+        }
+        let (text, span) = (word.to_string(), span_of(offset, word.len()));
+        offset += word.len() + 1;
+        value = Some(match value {
+            None => Expr {
+                kind: ExprKind::Name(text),
+                span,
+            },
+            Some(inner) => Expr {
+                span: inner.span.to(span),
+                kind: ExprKind::Field(Box::new(inner), Name { text, span }),
+            },
+        });
+    }
+    value
+}
+
+fn bad_value(span: Span, what: &str) -> Diagnostic {
+    Diagnostic::new(
+        span,
+        format!("{what} can only hold a name or a field, like `{{topic}}` or `{{draft.body}}`"),
+        r"give the value a name first, or write `\{` for a plain brace",
+    )
+}
+
 struct Lexer<'a> {
     /// What's left of the current line.
     rest: &'a str,
@@ -241,32 +307,12 @@ impl<'a> Lexer<'a> {
     fn value_in_text(&mut self) -> Result<Expr> {
         let length = self.rest.find('}').map_or(self.rest.len(), |i| i + 1);
         let (hole, span) = self.take(length);
-        let path = hole.trim_start_matches('{').trim_end_matches('}');
-        if !path.split('.').all(is_word) {
-            return Err(Diagnostic::new(
-                span,
-                "braces in text can only hold a name or a field, like `{topic}` or `{draft.body}`",
-                r"give the value a name first, or write `\{` for a plain brace",
-            ));
-        }
-
-        let mut start = span.start + 1;
-        let mut names = path.split('.').map(|word| {
-            let end = start + word.len();
-            let span = Span { start, end };
-            start = end + 1;
-            let text = word.to_string();
-            Name { text, span }
-        });
-        let first = names.next().expect("split always gives one part");
-        let value = Expr {
-            kind: ExprKind::Name(first.text),
-            span: first.span,
-        };
-        Ok(names.fold(value, |inner, field| Expr {
-            span: inner.span.to(field.span),
-            kind: ExprKind::Field(Box::new(inner), field),
-        }))
+        let start = span.start + 1;
+        value_from(hole, |offset, length| Span {
+            start: start + offset,
+            end: start + offset + length,
+        })
+        .ok_or_else(|| bad_value(span, "braces in text"))
     }
 
     fn at_line_end(&self) -> bool {

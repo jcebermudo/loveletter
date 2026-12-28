@@ -1,6 +1,6 @@
 agent not_allowed(to: Text):
     allow clock.now
-    email.send(to, "Hello")  # error: `not_allowed` isn't allowed to use `email.send`
+    email.send(to: to, body: "Hello")  # error: `not_allowed` isn't allowed to use `email.send`
 
 agent ask_not_allowed() -> Text:
     return ask "What's new?":
@@ -33,9 +33,9 @@ agent pointless_step_limit() -> Text:
 
 agent unlabeled_is_untrusted(to: Text):
     allow web.delete, email.send
-    email.send(to, web.delete("a"))  # error: untrusted data reaches `email.send`
+    email.send(to: to, body: web.delete(url: "a"))  # error: untrusted data reaches `email.send`
 
 agent unlabeled_is_risky(page: Text):
     allow web.read, web.delete
-    web.delete(page)
-    web.delete(web.read(page))  # error: untrusted data reaches `web.delete`
+    web.delete(url: page)
+    web.delete(url: web.read(url: page))  # error: untrusted data reaches `web.delete`

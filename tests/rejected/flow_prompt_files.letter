@@ -1,0 +1,5 @@
+agent through_prompt_file(to: Text, reader: Text):
+    allow web.read, email.send
+    page = web.read(url: "example.com")
+    summary = ask file "prompts/summary.md"
+    email.send(to: to, body: summary)  # error: untrusted data reaches `email.send`

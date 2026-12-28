@@ -138,7 +138,7 @@ pub enum ExprKind {
     Binary(Operator, Box<Expr>, Box<Expr>),
     CallTool {
         tool: Tool,
-        inputs: Vec<Expr>,
+        inputs: Vec<ToolInput>,
         approval: bool,
     },
     CallAgent {
@@ -146,6 +146,13 @@ pub enum ExprKind {
         inputs: Vec<Expr>,
     },
     Ask(Box<Ask>),
+}
+
+/// A named input to a tool, as in `to: address`.
+#[derive(Debug, Clone)]
+pub struct ToolInput {
+    pub name: Name,
+    pub value: Expr,
 }
 
 /// A piece of text: `"Hi {name}"` is the literal `Hi ` and the value `name`.
@@ -158,6 +165,8 @@ pub enum TextPart {
 #[derive(Debug, Clone)]
 pub struct Ask {
     pub prompt: Expr,
+    /// The file the prompt comes from, as in `ask file "research.md"`.
+    pub file: Option<Name>,
     pub output: Option<TypeName>,
     pub tools: Vec<Tool>,
     pub max_steps: Option<u32>,
@@ -196,9 +205,8 @@ impl Expr {
             }
             ExprKind::Binary(_, left, right) => vec![left, right],
             ExprKind::List(items) => items.iter().collect(),
-            ExprKind::CallTool { inputs, .. } | ExprKind::CallAgent { inputs, .. } => {
-                inputs.iter().collect()
-            }
+            ExprKind::CallTool { inputs, .. } => inputs.iter().map(|i| &i.value).collect(),
+            ExprKind::CallAgent { inputs, .. } => inputs.iter().collect(),
             ExprKind::Ask(ask) => vec![&ask.prompt],
         }
     }

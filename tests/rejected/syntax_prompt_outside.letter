@@ -1,0 +1,2 @@
+agent a():
+    b = ask file "../tools.letter"  # error: has to be inside the agent's folder

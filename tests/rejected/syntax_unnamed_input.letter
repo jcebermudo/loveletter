@@ -1,0 +1,2 @@
+agent a(to: Text):
+    email.send(to, body: "Hi")  # error: each input to a tool needs a name
